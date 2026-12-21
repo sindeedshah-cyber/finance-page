@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Income vs Expense</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:20px 16px}
+  a{color:#3366cc;text-decoration:none}
+  select{padding:8px;font-size:1rem;margin:10px 0}
+  table{width:100%;border-collapse:collapse;margin-top:20px}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid #ddd}
+  .in{color:#1a8f47;font-weight:600} .out{color:#d32f2f;font-weight:600}
+</style>
+</head>
+<body>
+<a href="index.html">← Back to my finances</a>
+<h1>Income vs Expenses</h1>
+<select id="year" onchange="draw()"></select>
+<canvas id="chart" height="140"></canvas>
+<table>
+  <thead><tr><th>Month</th><th>Income</th><th>Expenses</th><th>Result</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<script>
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const data = JSON.parse(localStorage.getItem("fin2")) || {items: []};
+const fmt = n => "৳" + Math.abs(n).toLocaleString("en-US");
+let chart;
+
+const thisYear = String(new Date().getFullYear());
+const years = [...new Set(data.items.map(i => i.iso.slice(0, 4)).concat(thisYear))].sort();
+const yearSel = document.getElementById("year");
+yearSel.innerHTML = years.map(y => `<option ${y === thisYear ? "selected" : ""}>${y}</option>`).join("");
+
+function draw(){
+  const year = yearSel.value;
+  const inc = Array(12).fill(0), exp = Array(12).fill(0), has = Array(12).fill(false);
+  data.items.filter(i => i.iso.startsWith(year)).forEach(i => {
+    const m = Number(i.iso.slice(5, 7)) - 1;
+    has[m] = true;
+    if(i.amount > 0) inc[m] += i.amount; else exp[m] -= i.amount;
+  });
+  const net = inc.map((v, i) => v - exp[i]);
+
+  if(chart) chart.destroy();
+  chart = new Chart(document.getElementById("chart"), {
+    type: "bar",
+    data: {labels: MONTHS, datasets: [
+      {label: "Income",   data: inc, backgroundColor: "#2e9e5b"},
+      {label: "Expenses", data: exp, backgroundColor: "#d9534f"},
+      {label: "Profit / Loss", data: net, type: "line", borderColor: "#3366cc", tension: 0.3}
+    ]}
+  });
+
+  document.getElementById("rows").innerHTML = MONTHS.map((name, m) => {
+    if(!has[m]) return `<tr><td>${name}</td><td>—</td><td>—</td><td>—</td></tr>`;
+    const result = net[m] >= 0
+      ? `<span class="in">Profit ${fmt(net[m])}</span>`
+      : `<span class="out">Loss ${fmt(net[m])}</span>`;
+    return `<tr><td>${name}</td><td>${fmt(inc[m])}</td><td>${fmt(exp[m])}</td><td>${result}</td></tr>`;
+  }).join("");
+}
+draw();
+</script>
+</body>
+</html>

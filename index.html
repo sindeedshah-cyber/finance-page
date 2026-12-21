@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Finances</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:20px 16px}
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .total small{color:#666}
+  .total div{font-size:2.4rem;font-weight:700}
+  #today{color:#555;font-weight:600;text-align:right}
+  .cards{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+  .card{flex:1;min-width:150px;border:1px solid #ddd;border-radius:10px;padding:12px}
+  .card small{color:#666}
+  .card div{font-size:1.4rem;font-weight:600}
+  h3{margin:28px 0 8px}
+  input,button,select{padding:8px;margin:4px 4px 4px 0;font-size:1rem}
+  .link{display:inline-block;margin-top:6px;padding:8px 14px;background:#3366cc;color:#fff;border-radius:8px;text-decoration:none}
+  details{border:1px solid #ddd;border-radius:10px;margin:8px 0;padding:0 12px}
+  summary{cursor:pointer;padding:12px 0;display:flex;justify-content:space-between;font-weight:600}
+  .row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee}
+  .in{color:#1a8f47} .out{color:#d32f2f}
+  .totals{padding:10px 0;font-weight:600}
+  .x{padding:2px 8px;margin-left:8px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="total"><small>Total balance</small><div id="balance"></div></div>
+  <div id="today"></div>
+</header>
+
+<div class="cards">
+  <div class="card"><small>Total income</small><div id="totIn" class="in"></div></div>
+  <div class="card"><small>Total expenses</small><div id="totOut" class="out"></div></div>
+</div>
+
+<a class="link" href="graph.html">View income vs expense graph →</a>
+
+<h3>Monthly salary (added automatically on the 1st)</h3>
+<input id="salary" type="number" placeholder="Your salary (৳)">
+<button onclick="saveSalary()">Update salary</button>
+
+<h3>Add entry</h3>
+<select id="cat"></select>
+<input id="amt" type="number" placeholder="Amount (৳)">
+<input id="date" type="date">
+<button onclick="addEntry()">Add</button>
+
+<h3>Months</h3>
+<select id="year" onchange="render()"></select>
+<div id="months"></div>
+
+<h3>Backup</h3>
+<button onclick="exportData()">Download backup</button>
+<input type="file" id="importFile" accept=".json" onchange="importData(event)">
+
+<script>
+const INCOME  = ["Salary", "TA/DA", "Eid/Festival bonus", "Gold Kinen profit"];
+const EXPENSE = ["Mess bill", "Canteen bill", "Batman bill", "Weekend outings",
+                 "Car LPG/Octane", "Car repair", "Shopping/Gifts"];
+const MONTHS = ["January","February","March","April","May","June","July",
+                "August","September","October","November","December"];
+
+let data = JSON.parse(localStorage.getItem("fin2")) ||
+           {salary: 0, items: []};
+
+const fmt = n => "৳" + Math.abs(n).toLocaleString("en-US");
+const pad = n => String(n).padStart(2, "0");
+const isoOf = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
+const monthIndex = d => d.getFullYear() * 12 + d.getMonth();
+
+function save(){ localStorage.setItem("fin2", JSON.stringify(data)); render(); }
+
+// Makes sure every month since you started has a salary entry on the 1st
+function applySalary(){
+  if(!data.salary) return;
+  const current = monthIndex(new Date());
+  if(data.startMonth === undefined) data.startMonth = current;
+  for(let m = data.startMonth; m <= current; m++){
+    const iso = isoOf(Math.floor(m / 12), m % 12, 1);
+    const exists = data.items.some(i => i.cat === "Salary" && i.iso.slice(0, 7) === iso.slice(0, 7));
+    if(!exists) data.items.push({cat: "Salary", amount: data.salary, iso});
+  }
+  save();
+}
+
+function saveSalary(){
+  data.salary = Number(document.getElementById("salary").value);
+  applySalary();
+}
+
+function addEntry(){
+  const cat = document.getElementById("cat").value;
+  const amt = Number(document.getElementById("amt").value);
+  const iso = document.getElementById("date").value ||
+              new Date().toISOString().slice(0, 10);
+  if(!amt) return;
+  data.items.push({cat, amount: INCOME.includes(cat) ? amt : -amt, iso});
+  document.getElementById("amt").value = "";
+  save();
+}
+
+function deleteEntry(idx){
+  data.items.splice(idx, 1);
+  save();
+}
+
+function exportData(){
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type: "application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "finance-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+  a.click();
+}
+
+function importData(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const imported = JSON.parse(reader.result);
+      if(!Array.isArray(imported.items)) throw new Error();
+      if(!confirm("This will replace the data on this device. Continue?")) return;
+      data = imported;
+      document.getElementById("salary").value = data.salary || "";
+      save();
+    }catch(err){ alert("This file is not a valid backup."); }
+  };
+  reader.readAsText(file);
+}
+
+function render(){
+  // Top: balance, totals, date
+  const totIn  = data.items.filter(i => i.amount > 0).reduce((s, i) => s + i.amount, 0);
+  const totOut = data.items.filter(i => i.amount < 0).reduce((s, i) => s - i.amount, 0);
+  const total = totIn - totOut;
+  const b = document.getElementById("balance");
+  b.textContent = (total < 0 ? "-" : "") + fmt(total);
+  b.className = total < 0 ? "out" : "in";
+  document.getElementById("totIn").textContent = fmt(totIn);
+  document.getElementById("totOut").textContent = fmt(totOut);
+  document.getElementById("today").textContent =
+    new Date().toLocaleDateString("en-GB",
+      {weekday: "long", day: "numeric", month: "long", year: "numeric"});
+
+  // Year dropdown
+  const yearSel = document.getElementById("year");
+  const thisYear = String(new Date().getFullYear());
+  const years = [...new Set(data.items.map(i => i.iso.slice(0, 4)).concat(thisYear))].sort();
+  const chosen = yearSel.value || thisYear;
+  yearSel.innerHTML = years.map(y => `<option ${y === chosen ? "selected" : ""}>${y}</option>`).join("");
+  const year = yearSel.value;
+
+  // Remember which months are open
+  const open = [...document.querySelectorAll("details[open]")].map(d => d.dataset.m);
+
+  // Month list
+  document.getElementById("months").innerHTML = MONTHS.map((name, m) => {
+    const prefix = `${year}-${pad(m + 1)}`;
+    const rows = data.items.map((it, idx) => ({it, idx}))
+                           .filter(o => o.it.iso.startsWith(prefix))
+                           .sort((a, b) => a.it.iso.localeCompare(b.it.iso));
+    const inc = rows.filter(o => o.it.amount > 0).reduce((s, o) => s + o.it.amount, 0);
+    const exp = rows.filter(o => o.it.amount < 0).reduce((s, o) => s - o.it.amount, 0);
+    const net = inc - exp;
+    const status = rows.length === 0 ? "—"
+                 : net >= 0 ? `<span class="in">Profit ${fmt(net)}</span>`
+                            : `<span class="out">Loss ${fmt(net)}</span>`;
+    const lines = rows.map(o => `
+      <div class="row">
+        <span>${o.it.iso.slice(8)} ${name.slice(0, 3)} · ${o.it.cat}</span>
+        <span class="${o.it.amount > 0 ? 'in' : 'out'}">
+          ${o.it.amount > 0 ? "+" : "-"}${fmt(o.it.amount)}
+          <button class="x" onclick="deleteEntry(${o.idx})">✕</button>
+        </span>
+      </div>`).join("");
+    return `
+      <details data-m="${m}" ${open.includes(String(m)) ? "open" : ""}>
+        <summary><span>${name}</span><span>${status}</span></summary>
+        ${lines || "<p>No entries yet.</p>"}
+        <div class="totals">
+          <span class="in">Income: ${fmt(inc)}</span> &nbsp;|&nbsp;
+          <span class="out">Expenses: ${fmt(exp)}</span> &nbsp;|&nbsp;
+          Saving: ${net < 0 ? "-" : ""}${fmt(net)}
+        </div>
+      </details>`;
+  }).join("");
+}
+
+// Setup
+document.getElementById("cat").innerHTML =
+  `<optgroup label="Income">${INCOME.map(c => `<option>${c}</option>`).join("")}</optgroup>` +
+  `<optgroup label="Expenses">${EXPENSE.map(c => `<option>${c}</option>`).join("")}</optgroup>`;
+document.getElementById("date").value = new Date().toISOString().slice(0, 10);
+document.getElementById("salary").value = data.salary || "";
+applySalary();
+render();
+</script>
+</body>
+</html>
