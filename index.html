@@ -2,203 +2,313 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>My Finances</title>
+<meta name="claude:search" content="A personal finance tracker with login. Add income and expenses, see monthly income, expenses and saving, and a yearly graph. Works offline and installs on a phone like an app.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#2f5fc4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
-  body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:20px 16px}
-  header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-  .total small{color:#666}
-  .total div{font-size:2.4rem;font-weight:700}
-  #today{color:#555;font-weight:600;text-align:right}
-  .cards{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
-  .card{flex:1;min-width:150px;border:1px solid #ddd;border-radius:10px;padding:12px}
-  .card small{color:#666}
-  .card div{font-size:1.4rem;font-weight:600}
-  h3{margin:28px 0 8px}
-  input,button,select{padding:8px;margin:4px 4px 4px 0;font-size:1rem}
-  .link{display:inline-block;margin-top:6px;padding:8px 14px;background:#3366cc;color:#fff;border-radius:8px;text-decoration:none}
-  details{border:1px solid #ddd;border-radius:10px;margin:8px 0;padding:0 12px}
-  summary{cursor:pointer;padding:12px 0;display:flex;justify-content:space-between;font-weight:600}
-  .row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee}
-  .in{color:#1a8f47} .out{color:#d32f2f}
-  .totals{padding:10px 0;font-weight:600}
-  .x{padding:2px 8px;margin-left:8px}
+:root{--bg:#f4f5f7;--card:#fff;--tx:#1c1e21;--mu:#6b7280;--bd:#e3e5e8;--ac:#2f5fc4;--gn:#18873f;--rd:#d03030}
+@media(prefers-color-scheme:dark){:root{--bg:#111316;--card:#1b1e22;--tx:#eceef1;--mu:#9aa0a8;--bd:#2c3036;--ac:#5b8def;--gn:#4cc380;--rd:#ff6b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding-top:env(safe-area-inset-top)}
+.wrap{max-width:720px;margin:0 auto;padding:16px 16px 100px}
+h1{font-size:22px;margin:0 0 4px}
+h3{margin:0 0 8px;font-size:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px}
+.mu{color:var(--mu)}.gn{color:var(--gn)}.rd{color:var(--rd)}
+input,select{width:100%;padding:11px;margin:6px 0;font-size:16px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:15px;width:100%;margin-top:6px}
+.btn2{background:none;border:1px solid var(--bd);color:var(--tx);border-radius:10px;padding:11px 16px;font-size:15px;width:100%;margin-top:6px}
+.lnk{background:none;border:0;color:var(--ac);padding:10px;font-size:14px;width:100%}
+.hide{display:none!important}
+header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;gap:10px}
+.bal{font-size:30px;font-weight:600;line-height:1.2}
+.dt{text-align:right;font-size:13px;color:var(--mu)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.cards .card{padding:10px}
+.cards small{color:var(--mu);font-size:11px}
+.cards b{display:block;font-size:15px;margin-top:3px}
+nav{display:flex;gap:6px;margin-bottom:12px}
+nav button{flex:1;padding:9px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font-size:14px}
+nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.bar select{width:auto;margin:0}
+.list{padding:0;overflow:hidden}
+.th,.mh{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:6px;padding:11px 12px;font-size:13px;align-items:center}
+.th{color:var(--mu);font-size:11px}
+.th span:not(:first-child),.mh span,.mh b:last-child{text-align:right}
+.mh{cursor:pointer;border-top:1px solid var(--bd)}
+.md{padding:2px 12px 10px;background:var(--bg);font-size:13px;border-top:1px solid var(--bd)}
+.er{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--bd)}
+.er:last-child{border-bottom:0}
+.er button{border:0;background:none;color:var(--mu);font-size:16px;padding:0 4px 0 10px}
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:var(--ac);color:#fff;border:0;border-radius:26px;padding:14px 22px;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+dialog{border:0;border-radius:14px;background:var(--card);color:var(--tx);width:min(92vw,380px);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.row2{display:flex;gap:8px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+td,th{padding:7px 4px;text-align:right;border-bottom:1px solid var(--bd)}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--mu);font-weight:500;font-size:11px}
 </style>
 </head>
 <body>
 
-<header>
-  <div class="total"><small>Total balance</small><div id="balance"></div></div>
-  <div id="today"></div>
-</header>
-
-<div class="cards">
-  <div class="card"><small>Total income</small><div id="totIn" class="in"></div></div>
-  <div class="card"><small>Total expenses</small><div id="totOut" class="out"></div></div>
+<div id="auth" class="wrap">
+  <div class="card" style="max-width:380px;margin:10vh auto 0">
+    <h1>My Finances</h1>
+    <p class="mu" id="sub" style="margin:0 0 10px">Log in to continue</p>
+    <input id="user" placeholder="Username" autocomplete="username" autocapitalize="none">
+    <input id="pass" type="password" placeholder="Password" autocomplete="current-password">
+    <input id="pass2" class="hide" type="password" placeholder="Confirm password" autocomplete="new-password">
+    <p id="err" class="rd" style="margin:6px 0;font-size:13px;min-height:16px"></p>
+    <button class="btn" id="go" onclick="submitAuth()">Log in</button>
+    <button class="lnk" id="tog" onclick="toggleAuth()">Create a new account</button>
+  </div>
 </div>
 
-<a class="link" href="graph.html">View income vs expense graph →</a>
+<div id="app" class="wrap hide">
+  <header>
+    <div><div class="mu" style="font-size:12px">Total balance</div><div class="bal" id="bal"></div></div>
+    <div class="dt"><div id="today"></div><div id="who" style="margin-top:2px"></div></div>
+  </header>
+  <div class="cards">
+    <div class="card"><small>Income</small><b class="gn" id="cIn"></b></div>
+    <div class="card"><small>Expenses</small><b class="rd" id="cOut"></b></div>
+    <div class="card"><small>Saved</small><b id="cSave"></b></div>
+  </div>
+  <nav>
+    <button id="n-dash" onclick="show('dash')">Months</button>
+    <button id="n-graph" onclick="show('graph')">Graph</button>
+    <button id="n-set" onclick="show('set')">Settings</button>
+  </nav>
 
-<h3>Monthly salary (added automatically on the 1st)</h3>
-<input id="salary" type="number" placeholder="Your salary (৳)">
-<button onclick="saveSalary()">Update salary</button>
+  <div class="bar" id="yearbar"><span class="mu" style="font-size:13px">Year</span><select id="year" onchange="render()"></select></div>
 
-<h3>Add entry</h3>
-<select id="cat"></select>
-<input id="amt" type="number" placeholder="Amount (৳)">
-<input id="date" type="date">
-<button onclick="addEntry()">Add</button>
+  <section id="v-dash">
+    <div class="card list">
+      <div class="th"><span>Month</span><span>Income</span><span>Expenses</span><span>Saving</span></div>
+      <div id="months"></div>
+    </div>
+  </section>
 
-<h3>Months</h3>
-<select id="year" onchange="render()"></select>
-<div id="months"></div>
+  <section id="v-graph" class="hide">
+    <div class="card"><canvas id="chart" height="200"></canvas>
+      <table><thead><tr><th>Month</th><th>Income</th><th>Expenses</th><th>Result</th></tr></thead><tbody id="rows"></tbody></table>
+    </div>
+  </section>
 
-<h3>Backup</h3>
-<button onclick="exportData()">Download backup</button>
-<input type="file" id="importFile" accept=".json" onchange="importData(event)">
+  <section id="v-set" class="hide">
+    <div class="card" style="margin-bottom:12px">
+      <h3>Monthly salary</h3>
+      <p class="mu" style="font-size:13px;margin:0 0 6px">Added automatically on the 1st of every month. When you raise it, this month and all coming months use the new amount. Past months stay as they were.</p>
+      <input id="salary" type="number" inputmode="decimal" placeholder="Salary (৳)">
+      <button class="btn" onclick="saveSalary()">Update salary</button>
+    </div>
+    <div class="card">
+      <h3>Backup</h3>
+      <p class="mu" style="font-size:13px;margin:0 0 6px">Your entries live on this device. Download a backup now and then.</p>
+      <button class="btn2" onclick="exportData()">Download backup</button>
+      <input type="file" id="imp" accept=".json" onchange="importData(event)">
+      <button class="btn2" style="margin-top:14px" onclick="logout()">Log out</button>
+    </div>
+  </section>
+
+  <button class="fab" onclick="openAdd()">+ Add entry</button>
+</div>
+
+<dialog id="dlg">
+  <h3>Add entry</h3>
+  <select id="cat"></select>
+  <input id="amt" type="number" inputmode="decimal" placeholder="Amount (৳)">
+  <input id="date" type="date">
+  <div class="row2"><button class="btn2" onclick="$('dlg').close()">Cancel</button><button class="btn" style="margin-top:6px" onclick="addEntry()">Add</button></div>
+</dialog>
 
 <script>
-const INCOME  = ["Salary", "TA/DA", "Eid/Festival bonus", "Gold Kinen profit"];
-const EXPENSE = ["Mess bill", "Canteen bill", "Batman bill", "Weekend outings",
-                 "Car LPG/Octane", "Car repair", "Shopping/Gifts"];
-const MONTHS = ["January","February","March","April","May","June","July",
-                "August","September","October","November","December"];
+const INCOME=["Salary","TA/DA","Posting bill","Eid/Festival bonus","Others"];
+const EXPENSE=["Mess bill","Canteen bill","Batman bill","Car maintenance","Car LPG/Octane","Gift","Weekend outings"];
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const $=id=>document.getElementById(id);
+const fmt=n=>"৳"+Math.abs(Math.round(n)).toLocaleString("en-US");
+const pad=n=>String(n).padStart(2,"0");
+const iso=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+const today=()=>{const d=new Date();return iso(d.getFullYear(),d.getMonth(),d.getDate())};
+const mi=d=>d.getFullYear()*12+d.getMonth();
+const L=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const S=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const enc=s=>new TextEncoder().encode(s);
+let me=null,data=null,signup=false,chart,openM=new Set([new Date().getMonth()]);
 
-let data = JSON.parse(localStorage.getItem("fin2")) ||
-           {salary: 0, items: []};
+async function hash(pw,salt){
+  const k=await crypto.subtle.importKey("raw",enc(pw),"PBKDF2",false,["deriveBits"]);
+  const b=await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc(salt),iterations:100000,hash:"SHA-256"},k,256);
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+function toggleAuth(){
+  signup=!signup;
+  $("pass2").classList.toggle("hide",!signup);
+  $("sub").textContent=signup?"Create your account":"Log in to continue";
+  $("go").textContent=signup?"Create account":"Log in";
+  $("tog").textContent=signup?"I already have an account":"Create a new account";
+  $("pass").autocomplete=signup?"new-password":"current-password";
+  $("err").textContent="";
+}
+async function submitAuth(){
+  const err=m=>$("err").textContent=m;
+  const u=$("user").value.trim().toLowerCase(),p=$("pass").value;
+  if(!window.crypto||!crypto.subtle)return err("Please open this app from its https link.");
+  if(!u||!p)return err("Enter a username and password.");
+  const users=L("fin_users")||{};
+  if(signup){
+    if(users[u])return err("This username is already used on this device.");
+    if(p.length<6)return err("Password needs at least 6 characters.");
+    if(p!==$("pass2").value)return err("The two passwords do not match.");
+    const salt=[...crypto.getRandomValues(new Uint32Array(4))].join("-");
+    users[u]={salt,hash:await hash(p,salt)};
+    S("fin_users",users);
+    const old=L("fin2");
+    if(old&&!localStorage.fin2_claimed){S("fin_data_"+u,old);localStorage.fin2_claimed=u}
+  }else{
+    const r=users[u];
+    if(!r||r.hash!==await hash(p,r.salt))return err("Wrong username or password.");
+  }
+  localStorage.fin_session=u;
+  start(u);
+}
+function start(u){
+  me=u;
+  data=L("fin_data_"+u)||{salary:0,items:[]};
+  $("auth").classList.add("hide");
+  $("app").classList.remove("hide");
+  $("who").textContent="Signed in as "+u;
+  $("salary").value=data.salary||"";
+  show("dash");
+  applySalary();
+}
+function logout(){localStorage.removeItem("fin_session");location.reload()}
 
-const fmt = n => "৳" + Math.abs(n).toLocaleString("en-US");
-const pad = n => String(n).padStart(2, "0");
-const isoOf = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
-const monthIndex = d => d.getFullYear() * 12 + d.getMonth();
-
-function save(){ localStorage.setItem("fin2", JSON.stringify(data)); render(); }
-
-// Makes sure every month since you started has a salary entry on the 1st
+function save(){S("fin_data_"+me,data);render()}
 function applySalary(){
-  if(!data.salary) return;
-  const current = monthIndex(new Date());
-  if(data.startMonth === undefined) data.startMonth = current;
-  for(let m = data.startMonth; m <= current; m++){
-    const iso = isoOf(Math.floor(m / 12), m % 12, 1);
-    const exists = data.items.some(i => i.cat === "Salary" && i.iso.slice(0, 7) === iso.slice(0, 7));
-    if(!exists) data.items.push({cat: "Salary", amount: data.salary, iso});
+  if(data.salary){
+    const cur=mi(new Date());
+    if(data.startMonth===undefined)data.startMonth=cur;
+    for(let m=data.startMonth;m<=cur;m++){
+      const d=iso(Math.floor(m/12),m%12,1);
+      if(!data.items.some(i=>i.cat==="Salary"&&i.iso.slice(0,7)===d.slice(0,7)))
+        data.items.push({cat:"Salary",amount:data.salary,iso:d});
+    }
   }
   save();
 }
-
 function saveSalary(){
-  data.salary = Number(document.getElementById("salary").value);
+  const v=Number($("salary").value);
+  if(!v||v<0)return;
+  data.salary=v;
+  const d=new Date(),p=iso(d.getFullYear(),d.getMonth(),1).slice(0,7);
+  data.items.forEach(i=>{if(i.cat==="Salary"&&i.iso.slice(0,7)===p)i.amount=v});
   applySalary();
+  alert("Salary updated to "+fmt(v)+" from this month.");
 }
-
+function openAdd(){$("date").value=today();$("amt").value="";$("dlg").showModal()}
 function addEntry(){
-  const cat = document.getElementById("cat").value;
-  const amt = Number(document.getElementById("amt").value);
-  const iso = document.getElementById("date").value ||
-              new Date().toISOString().slice(0, 10);
-  if(!amt) return;
-  data.items.push({cat, amount: INCOME.includes(cat) ? amt : -amt, iso});
-  document.getElementById("amt").value = "";
+  const cat=$("cat").value,amt=Number($("amt").value);
+  if(!amt||amt<0)return;
+  data.items.push({cat,amount:INCOME.includes(cat)?amt:-amt,iso:$("date").value||today()});
+  $("dlg").close();
   save();
 }
-
-function deleteEntry(idx){
-  data.items.splice(idx, 1);
-  save();
+function del(i){if(confirm("Delete this entry?")){data.items.splice(i,1);save()}}
+function tg(m){openM.has(m)?openM.delete(m):openM.add(m);render()}
+function show(v){
+  ["dash","graph","set"].forEach(x=>{
+    $("v-"+x).classList.toggle("hide",x!==v);
+    $("n-"+x).classList.toggle("on",x===v);
+  });
+  $("yearbar").classList.toggle("hide",v==="set");
+  render();
 }
+function sums(rows){
+  const inc=rows.filter(r=>r.amount>0).reduce((s,r)=>s+r.amount,0);
+  const exp=rows.filter(r=>r.amount<0).reduce((s,r)=>s-r.amount,0);
+  return {inc,exp,net:inc-exp};
+}
+function render(){
+  if(!data)return;
+  const all=sums(data.items);
+  $("bal").textContent=(all.net<0?"-":"")+fmt(all.net);
+  $("bal").className="bal "+(all.net<0?"rd":"");
+  $("today").textContent=new Date().toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"long",year:"numeric"});
 
+  const ys=$("year"),ty=String(new Date().getFullYear());
+  const years=[...new Set(data.items.map(i=>i.iso.slice(0,4)).concat(ty))].sort();
+  const pick=ys.value||ty;
+  ys.innerHTML=years.map(y=>`<option ${y===pick?"selected":""}>${y}</option>`).join("");
+  const yr=ys.value;
+
+  const yrows=data.items.filter(i=>i.iso.startsWith(yr)),ysum=sums(yrows);
+  $("cIn").textContent=fmt(ysum.inc);
+  $("cOut").textContent=fmt(ysum.exp);
+  $("cSave").textContent=(ysum.net<0?"-":"")+fmt(ysum.net);
+  $("cSave").style.color=ysum.net<0?"var(--rd)":"var(--ac)";
+
+  $("months").innerHTML=MONTHS.map((n,m)=>{
+    const pre=`${yr}-${pad(m+1)}`;
+    const rows=data.items.map((it,i)=>({it,i})).filter(o=>o.it.iso.startsWith(pre)).sort((a,b)=>a.it.iso<b.it.iso?-1:1);
+    const s=sums(rows.map(o=>o.it)),has=rows.length>0;
+    const body=openM.has(m)?`<div class="md">${rows.length?rows.map(o=>`<div class="er"><span>${o.it.iso.slice(8)} ${n.slice(0,3)} · ${o.it.cat}</span><span class="${o.it.amount>0?"gn":"rd"}">${o.it.amount>0?"+":"-"}${fmt(o.it.amount)}<button aria-label="Delete entry" onclick="del(${o.i})">✕</button></span></div>`).join(""):'<div class="mu" style="padding:8px 0">No entries yet. Tap + Add entry.</div>'}</div>`:"";
+    return `<div class="mh" onclick="tg(${m})"><b>${n}</b><span class="gn">${has?fmt(s.inc):"—"}</span><span class="rd">${has?fmt(s.exp):"—"}</span><b class="${s.net<0?"rd":""}">${has?(s.net<0?"-":"+")+fmt(s.net):"—"}</b></div>${body}`;
+  }).join("");
+
+  if(!$("v-graph").classList.contains("hide"))draw(yr);
+}
+function draw(yr){
+  const inc=Array(12).fill(0),exp=Array(12).fill(0),has=Array(12).fill(false);
+  data.items.filter(i=>i.iso.startsWith(yr)).forEach(i=>{
+    const m=Number(i.iso.slice(5,7))-1;has[m]=true;
+    if(i.amount>0)inc[m]+=i.amount;else exp[m]-=i.amount;
+  });
+  const net=inc.map((v,i)=>v-exp[i]);
+  Chart.defaults.color=getComputedStyle(document.body).color;
+  if(chart)chart.destroy();
+  chart=new Chart($("chart"),{type:"bar",data:{labels:MONTHS.map(m=>m.slice(0,3)),datasets:[
+    {label:"Income",data:inc,backgroundColor:"#2e9e5b"},
+    {label:"Expenses",data:exp,backgroundColor:"#d9534f"},
+    {label:"Profit / Loss",data:net,type:"line",borderColor:"#5b8def",tension:.3}]}});
+  $("rows").innerHTML=MONTHS.map((n,m)=>has[m]
+    ?`<tr><td>${n.slice(0,3)}</td><td>${fmt(inc[m])}</td><td>${fmt(exp[m])}</td><td class="${net[m]<0?"rd":"gn"}">${net[m]<0?"Loss":"Profit"} ${fmt(net[m])}</td></tr>`
+    :`<tr><td>${n.slice(0,3)}</td><td>—</td><td>—</td><td>—</td></tr>`).join("");
+}
 function exportData(){
-  const blob = new Blob([JSON.stringify(data, null, 2)], {type: "application/json"});
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "finance-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  a.download=`finance-backup-${me}-${today()}.json`;
   a.click();
 }
-
 function importData(e){
-  const file = e.target.files[0];
-  if(!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
     try{
-      const imported = JSON.parse(reader.result);
-      if(!Array.isArray(imported.items)) throw new Error();
-      if(!confirm("This will replace the data on this device. Continue?")) return;
-      data = imported;
-      document.getElementById("salary").value = data.salary || "";
-      save();
-    }catch(err){ alert("This file is not a valid backup."); }
+      const d=JSON.parse(r.result);
+      if(!Array.isArray(d.items))throw 0;
+      if(!confirm("This replaces the data in this account. Continue?"))return;
+      data=d;$("salary").value=data.salary||"";save();
+    }catch(x){alert("This file is not a valid backup.")}
   };
-  reader.readAsText(file);
+  r.readAsText(f);
 }
 
-function render(){
-  // Top: balance, totals, date
-  const totIn  = data.items.filter(i => i.amount > 0).reduce((s, i) => s + i.amount, 0);
-  const totOut = data.items.filter(i => i.amount < 0).reduce((s, i) => s - i.amount, 0);
-  const total = totIn - totOut;
-  const b = document.getElementById("balance");
-  b.textContent = (total < 0 ? "-" : "") + fmt(total);
-  b.className = total < 0 ? "out" : "in";
-  document.getElementById("totIn").textContent = fmt(totIn);
-  document.getElementById("totOut").textContent = fmt(totOut);
-  document.getElementById("today").textContent =
-    new Date().toLocaleDateString("en-GB",
-      {weekday: "long", day: "numeric", month: "long", year: "numeric"});
-
-  // Year dropdown
-  const yearSel = document.getElementById("year");
-  const thisYear = String(new Date().getFullYear());
-  const years = [...new Set(data.items.map(i => i.iso.slice(0, 4)).concat(thisYear))].sort();
-  const chosen = yearSel.value || thisYear;
-  yearSel.innerHTML = years.map(y => `<option ${y === chosen ? "selected" : ""}>${y}</option>`).join("");
-  const year = yearSel.value;
-
-  // Remember which months are open
-  const open = [...document.querySelectorAll("details[open]")].map(d => d.dataset.m);
-
-  // Month list
-  document.getElementById("months").innerHTML = MONTHS.map((name, m) => {
-    const prefix = `${year}-${pad(m + 1)}`;
-    const rows = data.items.map((it, idx) => ({it, idx}))
-                           .filter(o => o.it.iso.startsWith(prefix))
-                           .sort((a, b) => a.it.iso.localeCompare(b.it.iso));
-    const inc = rows.filter(o => o.it.amount > 0).reduce((s, o) => s + o.it.amount, 0);
-    const exp = rows.filter(o => o.it.amount < 0).reduce((s, o) => s - o.it.amount, 0);
-    const net = inc - exp;
-    const status = rows.length === 0 ? "—"
-                 : net >= 0 ? `<span class="in">Profit ${fmt(net)}</span>`
-                            : `<span class="out">Loss ${fmt(net)}</span>`;
-    const lines = rows.map(o => `
-      <div class="row">
-        <span>${o.it.iso.slice(8)} ${name.slice(0, 3)} · ${o.it.cat}</span>
-        <span class="${o.it.amount > 0 ? 'in' : 'out'}">
-          ${o.it.amount > 0 ? "+" : "-"}${fmt(o.it.amount)}
-          <button class="x" onclick="deleteEntry(${o.idx})">✕</button>
-        </span>
-      </div>`).join("");
-    return `
-      <details data-m="${m}" ${open.includes(String(m)) ? "open" : ""}>
-        <summary><span>${name}</span><span>${status}</span></summary>
-        ${lines || "<p>No entries yet.</p>"}
-        <div class="totals">
-          <span class="in">Income: ${fmt(inc)}</span> &nbsp;|&nbsp;
-          <span class="out">Expenses: ${fmt(exp)}</span> &nbsp;|&nbsp;
-          Saving: ${net < 0 ? "-" : ""}${fmt(net)}
-        </div>
-      </details>`;
-  }).join("");
-}
-
-// Setup
-document.getElementById("cat").innerHTML =
-  `<optgroup label="Income">${INCOME.map(c => `<option>${c}</option>`).join("")}</optgroup>` +
-  `<optgroup label="Expenses">${EXPENSE.map(c => `<option>${c}</option>`).join("")}</optgroup>`;
-document.getElementById("date").value = new Date().toISOString().slice(0, 10);
-document.getElementById("salary").value = data.salary || "";
-applySalary();
-render();
+$("cat").innerHTML=`<optgroup label="Income">${INCOME.map(c=>`<option>${c}</option>`).join("")}</optgroup><optgroup label="Expenses">${EXPENSE.map(c=>`<option>${c}</option>`).join("")}</optgroup>`;
+const users=L("fin_users")||{},sess=localStorage.fin_session;
+if(sess&&users[sess])start(sess);
+else if(!Object.keys(users).length)toggleAuth();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
 </html>
